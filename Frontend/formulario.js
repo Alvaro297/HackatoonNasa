@@ -151,7 +151,8 @@ const loadAsteroids = latestOnly(status, async (signal) => {
     list.replaceChildren();
     const date = dateInput.value;
     const data = await callApi({ start_date: date, end_date: date }, signal);
-    list.replaceChildren(...data.meteors.map(createItem));
+    // Without a close approach there is no speed, so nothing to simulate
+    list.replaceChildren(...data.meteors.filter((meteor) => meteor.velocity_km_s !== null).map(createItem));
     status.textContent = `${data.total_meteors} asteroides, ${data.hazardous_count} peligrosos`;
 });
 

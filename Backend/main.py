@@ -37,9 +37,9 @@ def nasaCalcs(data, path, isId=False, **params):
 	except requests.HTTPError as e:
 		# Never return str(e): it contains the URL with the API key
 		status = e.response.status_code
-		return jsonify({"error": f"NASA API error {status}", "nasa": nasa}), status
+		return jsonify({"error": f"la NASA ha respondido con el error {status}", "nasa": nasa}), status
 	except requests.RequestException:
-		return jsonify({"error": "NASA API unreachable", "nasa": nasa}), 502
+		return jsonify({"error": "no se puede conectar con la NASA", "nasa": nasa}), 502
 	nasa.update(ms=ms, cached=fetched_at < started, raw=withoutLinks(result))
 	return {**calcs(result, isId), "nasa": nasa}
 
