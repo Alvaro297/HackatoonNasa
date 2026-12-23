@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
 	<meta charset="UTF-8">
 	<meta http-equiv="X-UA-Compatible" content="IE=edge">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>ThreeJS Earth</title>
+	<title>CASIOPEA</title>
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+	<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&display=swap" rel="stylesheet">
 	<link rel="stylesheet" href="style.css">
 </head>
 
@@ -31,20 +31,34 @@
 		<h3>CASIOPEA - Data monitor</h3>
 		<div id="asteroid-stats">
 			<form id="miFormulario" autocomplete="off">
-				<input type="number" id="velocityInput" name="velocity" placeholder="Velocity (km/s)" step="0.01">
-				<input type="number" id="diameterInput" name="diameter" placeholder="Diameter (km)" step="0.01">
-				<input type="number" id="angleInput" name="angle" placeholder="Angle (degrees)" step="0.1">
-				<input type="number" id="latitudeInput" name="latitude" placeholder="Latitude" step="0.1" min="-90" max="90">
-				<input type="number" id="longitudeInput" name="longitude" placeholder="Longitude" step="0.1" min="-180" max="180">
-				<button type="submit">Enviar</button>
+				<label>Velocidad (km/s)
+					<input type="number" id="velocityInput" name="velocity" placeholder="20" min="0" max="1000" step="any">
+				</label>
+				<label>Diámetro (km)
+					<input type="number" id="diameterInput" name="diameter" placeholder="0.1" min="0" max="1000" step="any">
+				</label>
+				<label>Ángulo (°)
+					<input type="number" id="angleInput" name="angle" placeholder="45" min="0" max="90" step="any">
+				</label>
+				<label>Latitud
+					<input type="number" id="latitudeInput" name="latitude" placeholder="0" step="any" min="-90" max="90">
+				</label>
+				<label>Longitud
+					<input type="number" id="longitudeInput" name="longitude" placeholder="0" step="any" min="-180" max="180">
+				</label>
+				<button type="submit">Simular impacto</button>
 			</form>
+			<p id="simulation-result" role="status"></p>
+			<ul id="destruction-list"></ul>
+			<button type="button" id="globeButton" hidden>Ver globo completo</button>
 		</div>
+		<label for="dateInput">Asteroides cercanos (NASA)</label>
+		<input type="date" id="dateInput">
+		<p id="asteroid-status" role="status"></p>
 		<div id="asteroid-list"></div>
 	</div>
 	
 	<canvas id="globe"></canvas>
-	<script type="module" src="./main.js"></script>
-	<script src="formulario.js"></script>
-	<script src="api.js"></script>
+	<script type="module" src="./formulario.js"></script>
 </body>
 </html>

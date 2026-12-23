@@ -7,7 +7,7 @@
 body {
     overflow: hidden;
     background: #000;
-    font-family: 'Orbitron', monospace;
+    font-family: system-ui, sans-serif;
 }
 
 header {
@@ -23,6 +23,7 @@ header {
 }
 
 header h1 {
+    font-family: 'Orbitron', sans-serif;
     color: #fff;
     font-size: 28px;
     font-weight: 700;
@@ -57,6 +58,7 @@ header nav a:hover {
     width: 100vw;
     height: 100vh;
     display: block;
+    touch-action: none;
     z-index: 0;
 }
 
@@ -64,8 +66,8 @@ header nav a:hover {
     position: fixed;
     top: 120px;
     left: 20px;
-    width: 320px;
-    max-height: 70vh;
+    width: 360px;
+    max-height: calc(100vh - 140px);
     background: rgba(0, 0, 0, 0.85);
     backdrop-filter: blur(10px);
     border: 1px solid rgba(255, 255, 255, 0.2);
@@ -74,12 +76,14 @@ header nav a:hover {
     color: #fff;
     z-index: 1000;
     overflow-y: auto;
-    font-size: 14px;
+    font-size: 16px;
+    line-height: 1.45;
 }
 
 .info-panel h3 {
     margin: 0 0 15px 0;
-    color: #4CAF50;
+    font-family: 'Orbitron', sans-serif;
+    color: #81c784;
     text-align: center;
     font-size: 16px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
@@ -95,7 +99,6 @@ header nav a:hover {
 
 #asteroid-stats p {
     margin: 5px 0;
-    font-size: 13px;
 }
 
 .asteroid-item {
@@ -104,7 +107,25 @@ header nav a:hover {
     padding: 8px;
     margin: 8px 0;
     border-radius: 3px;
-    font-size: 12px;
+    font-size: 15px;
+    /* It is a <button>: undo the native look */
+    display: block;
+    width: 100%;
+    border-width: 0 0 0 3px;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.asteroid-item:hover,
+.asteroid-item:focus-visible {
+    outline: 1px solid #4CAF50;
+}
+
+#dateInput {
+    width: 100%;
+    margin: 8px 0;
+    color-scheme: dark;
 }
 
 .asteroid-item.hazardous {
@@ -114,30 +135,29 @@ header nav a:hover {
 
 .asteroid-item h4 {
     margin: 0 0 5px 0;
-    font-size: 13px;
+    font-size: 16px;
     color: #fff;
 }
 
 /* Estilos para el formulario de entrada de datos */
 #miFormulario {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 10px;
     margin-bottom: 10px;
-    align-items: stretch;
-    justify-content: center;
 }
 
 #miFormulario input[type="text"],
-#miFormulario input[type="number"] {
-    flex: 1;
+#miFormulario input[type="number"],
+#dateInput {
+    width: 100%;
     padding: 8px 12px;
     border: 1px solid #4CAF50;
     border-radius: 5px;
     background: rgba(0,0,0,0.7);
     color: #fff;
-    font-family: 'Orbitron', monospace;
-    font-size: 14px;
+    font-family: system-ui, sans-serif;
+    font-size: 16px;
     outline: none;
     transition: border 0.2s;
     margin-bottom: 0;
@@ -153,13 +173,14 @@ header nav a:hover {
 }
 
 #miFormulario button {
+    grid-column: 1 / -1;
     padding: 8px 18px;
-    background: #4CAF50;
+    background: #2e7d32;
     color: #fff;
     border: none;
     border-radius: 5px;
-    font-family: 'Orbitron', monospace;
-    font-size: 14px;
+    font-family: system-ui, sans-serif;
+    font-size: 16px;
     font-weight: 700;
     pointer-events: auto;
     position: relative;
@@ -174,9 +195,48 @@ header nav a:hover {
     transform: translateY(-2px) scale(1.04);
 }
 
+#destruction-list {
+    list-style: none;
+}
+
+#destruction-list li {
+    padding: 3px 0 3px 22px;
+    position: relative;
+}
+
+/* Same colours as the damage shader in main.js */
+#destruction-list li[class]:not([class=""])::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 8px;
+    width: 14px;
+    height: 14px;
+    border: 1px solid #fff;
+    border-radius: 50%;
+    background: var(--zone);
+}
+
+#destruction-list .crater { --zone: #140805; }
+#destruction-list .fireball { --zone: #fff299; }
+#destruction-list .total { --zone: #e61a1a; }
+#destruction-list .severe { --zone: #ff8000; }
+#destruction-list .light { --zone: #ffe633; }
+
+#globeButton {
+    margin-top: 8px;
+    padding: 6px 12px;
+    background: none;
+    border: 1px solid #81c784;
+    border-radius: 5px;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+}
+
 .asteroid-item p {
     margin: 2px 0;
-    color: #ccc;
+    color: #ddd;
 }
 
 .loading {
@@ -202,4 +262,28 @@ header nav a:hover {
 
 .info-panel::-webkit-scrollbar-thumb:hover {
     background: rgba(255, 255, 255, 0.5);
+}
+
+@media (max-width: 600px) {
+    header {
+        padding: 8px 12px;
+    }
+
+    header h1 {
+        font-size: 20px;
+        margin-bottom: 0;
+    }
+
+    #globe {
+        height: 50vh;
+    }
+
+    .info-panel {
+        top: 50vh;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        max-height: none;
+        border-radius: 10px 10px 0 0;
+    }
 }

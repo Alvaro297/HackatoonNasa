@@ -23,7 +23,6 @@ def appendMeteors(asteroids, meteors):
 		# Extrae los datos necesarios del meteor_data
 		meters_min = meteor_data["estimated_diameter"]["meters"]["estimated_diameter_min"]
 		meters_max = meteor_data["estimated_diameter"]["meters"]["estimated_diameter_max"]
-		print("Holaaaaa\n")
 		# ...extrae los demás campos necesarios...
 		meteor = Meteor(
 		id=meteor_data["id"],
@@ -48,20 +47,18 @@ def calcs(response, isId = False):
 		# response es un objeto único, conviértelo en lista de 1 elemento
 		appendMeteors([response], meteors)
 	else:
-		# response tiene estructura {"near_earth_objects": {"2025-10-05": [...]}}
-		for date, asteroids in response.get("near_earth_objects", {}).items():
+		# feed: {"near_earth_objects": {"2025-10-05": [...]}}; browse: {"near_earth_objects": [...]}
+		objects = response.get("near_earth_objects", {})
+		for asteroids in objects.values() if isinstance(objects, dict) else [objects]:
 			appendMeteors(asteroids, meteors)
-	if meteors:
-		return allCalcs(meteors)
-	else:
-		return jsonify({"error": "bad request"}), 400
+	return allCalcs(meteors)
 
 def calcsInvented(response):
     try:
         # Filtrar solo valores que NO son None
         params = {
             key: value 
-            for key, value in response.items() 
+            for key, value in response.items()
             if value is not None and key in [
                 "diameter_m", "velocity_kms", "impact_angle_deg", 
                 "name", "latitude", "longitude", "mitigation"
@@ -73,4 +70,4 @@ def calcsInvented(response):
         return jsonify(meteor_invented.to_dict())
         
     except Exception as e:
-        return jsonify({"error": f"Error: {str(e)}"}), 400
+        return jsonify({"error": str(e)}), 400

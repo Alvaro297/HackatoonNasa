@@ -1,25 +1,17 @@
 // api.js - Conexión con el backend Flask
-const API_URL = 'http://127.0.0.1:5001/api/data';
-
-async function simulateImpact(diameter, velocity, angle, latitude = 0.0, longitude = 0.0) {
-    const data = {
-        invented: true,
-        diameter_m: diameter,
-        velocity_kms: velocity,
-        impact_angle_deg: angle,
-        latitude: latitude,
-        longitude: longitude,
-        name: `Simulation_${Date.now()}`
-    };
-
-    const response = await fetch(API_URL, {
+export async function callApi(body, signal) {
+    const response = await fetch('/api/data', {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(data)
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal
     });
-
-    const result = await response.json();
-    return result.meteors[0]; // Devuelve el primer meteoro del array
+    // The proxy answers with a non-JSON body when Flask is down
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) {
+        throw new Error(response.status === 429
+            ? 'Límite de peticiones de la NASA alcanzado, prueba más tarde'
+            : data?.error ?? `Backend no disponible (HTTP ${response.status})`);
+    }
+    return data;
 }

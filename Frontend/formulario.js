@@ -1,44 +1,120 @@
-// formulario.js - Adaptado a tu formulario con inputs
+// formulario.js - Une el panel, la API y el globo
+import { callApi } from './api.js';
+import { showGlobe, updateMeteorSimulation } from './main.js';
 
 const form = document.getElementById('miFormulario');
+const result = document.getElementById('simulation-result');
+const destructionList = document.getElementById('destruction-list');
+const globeButton = document.getElementById('globeButton');
+const dateInput = document.getElementById('dateInput');
+const status = document.getElementById('asteroid-status');
+const list = document.getElementById('asteroid-list');
 
-form.addEventListener('submit', async (e) => {
-    e.preventDefault(); // Evita recargar la página
+const format = (value) => value.toLocaleString('es', { maximumSignificantDigits: 3 });
 
-    const velocity = parseFloat(document.getElementById('velocityInput').value) || 0;
-    const diameter = parseFloat(document.getElementById('diameterInput').value) || 0;
-    const angle = parseFloat(document.getElementById('angleInput').value) || 0;
-    const latitude = parseFloat(document.getElementById('latitudeInput').value) || 0;
-    const longitude = parseFloat(document.getElementById('longitudeInput').value) || 0;
-
-    try {
-        const response = await fetch('http://127.0.0.1:5001/api/data', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({
-                invented: true,
-                diameter_m: diameter * 1000, // Convertir km a metros
-                velocity_kms: velocity,
-                impact_angle_deg: angle,
-                latitude: latitude,
-                longitude: longitude
-            })
-        });
-
-        if (!response.ok) {
-            throw new Error(`HTTP Error: ${response.status}`);
+// Runs a request, aborting the previous one so a slow old answer never overwrites a new one
+function latestOnly(output, task) {
+    let controller;
+    return async () => {
+        controller?.abort();
+        const { signal } = controller = new AbortController();
+        output.textContent = 'Cargando…';
+        try {
+            await task(signal);
+        } catch (error) {
+            if (!signal.aborted) output.textContent = `Error: ${error.message}`;
         }
+    };
+}
 
-        const data = await response.json();
-        console.log("Respuesta del servidor:", data);
+function showDestruction({ airburst_altitude_km, crater_diameter_km, fireball_radius_km, seismic_magnitude, blast_radii_km }) {
+    const rows = airburst_altitude_km === null
+        ? [
+            ['crater', `Cráter: ${format(crater_diameter_km)} km de diámetro`],
+            ['fireball', `Bola de fuego: ${format(fireball_radius_km)} km de radio`],
+            ['', `Terremoto: magnitud ${seismic_magnitude.toFixed(1)}`]
+        ]
+        : [['', `Explota en el aire a ${format(airburst_altitude_km)} km de altura, sin cráter`]];
+    const zones = [
+        ['total', 'Destrucción total'],
+        ['severe', 'Derrumbe de edificios'],
+        ['light', 'Cristales rotos']
+    ].filter(([level]) => blast_radii_km[level] > 0)
+        .map(([level, label]) => [level, `${label}: ${format(blast_radii_km[level])} km de radio`]);
+    if (!zones.length) zones.push(['', 'Sin daños relevantes en el suelo']);
 
-        const meteor = data.meteors[0];
-        const energy = meteor.estimated_energy_megatons;
-        
-        alert(`✓ Simulación exitosa\nEnergía: ${energy.toFixed(1)} Megatones`);
-        
-    } catch (error) {
-        console.error('Error:', error);
-        alert(`❌ Error: ${error.message}`);
-    }
+    destructionList.replaceChildren(...[...rows, ...zones].map(([level, text]) => {
+        const row = document.createElement('li');
+        row.className = level;
+        row.textContent = text;
+        return row;
+    }));
+    globeButton.hidden = false;
+}
+
+const simulate = latestOnly(result, async (signal) => {
+    destructionList.replaceChildren();
+    globeButton.hidden = true;
+    // Empty inputs go as null and the backend applies its defaults
+    const read = (id) => {
+        const value = document.getElementById(id).valueAsNumber;
+        return Number.isNaN(value) ? null : value;
+    };
+    const diameterKm = read('diameterInput');
+    const { meteors: [meteor] } = await callApi({
+        invented: true,
+        diameter_m: diameterKm === null ? null : diameterKm * 1000,
+        velocity_kms: read('velocityInput'),
+        impact_angle_deg: read('angleInput'),
+        latitude: read('latitudeInput'),
+        longitude: read('longitudeInput')
+    }, signal);
+    updateMeteorSimulation(meteor);
+    showDestruction(meteor.destruction);
+    result.textContent = `Energía: ${format(meteor.estimated_energy_megatons)} Mt · `
+        + `${format(meteor.diameter_m)} m a ${format(meteor.velocity_kms)} km/s, ${format(meteor.impact_angle_deg)}°`;
 });
+
+function createItem(meteor) {
+    const diameterM = (meteor.size_m.min + meteor.size_m.max) / 2;
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'asteroid-item';
+    item.classList.toggle('hazardous', meteor.is_hazardous);
+
+    const title = document.createElement('h4');
+    title.textContent = meteor.name + (meteor.is_hazardous ? ' ⚠ Peligroso' : '');
+    const details = document.createElement('p');
+    details.textContent = `${format(diameterM)} m · ${format(meteor.velocity_km_s)} km/s · ${format(meteor.estimated_energy_megatons)} Mt`;
+    const distance = document.createElement('p');
+    distance.textContent = `Pasa a ${format(meteor.miss_distance_km)} km`;
+    item.append(title, details, distance);
+
+    item.addEventListener('click', () => {
+        document.getElementById('diameterInput').value = Number((diameterM / 1000).toPrecision(4));
+        document.getElementById('velocityInput').value = Number(meteor.velocity_km_s.toPrecision(4));
+        form.requestSubmit();
+    });
+    return item;
+}
+
+const loadAsteroids = latestOnly(status, async (signal) => {
+    list.replaceChildren();
+    const date = dateInput.value;
+    const data = await callApi({ start_date: date, end_date: date }, signal);
+    list.replaceChildren(...data.meteors.map(createItem));
+    status.textContent = `${data.total_meteors} asteroides, ${data.hazardous_count} peligrosos`;
+});
+
+globeButton.addEventListener('click', showGlobe);
+form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    simulate();
+});
+dateInput.addEventListener('change', () => {
+    if (dateInput.value) loadAsteroids();
+});
+
+dateInput.value = new Date().toISOString().slice(0, 10);
+await loadAsteroids();
+list.querySelector('button')?.click();
