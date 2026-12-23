@@ -1,5 +1,6 @@
 // formulario.js - Une el panel, la API y el globo
 import { callApi } from './api.js';
+import { showCalculation } from './debug.js';
 import { onGlobeClick, showGlobe, updateMeteorSimulation } from './main.js';
 
 const form = document.getElementById('miFormulario');
@@ -17,15 +18,15 @@ const format = (value) => value.toLocaleString('es', { maximumSignificantDigits:
 
 const PRESETS = {
     chelyabinsk: {
-        values: { diameter: 0.019, velocity: 19, angle: 18, latitude: 55.15, longitude: 61.41 },
+        values: { diameter: 0.019, velocity: 15.4, angle: 18, latitude: 55.15, longitude: 61.41 },
         note: 'En realidad (2013): la explosión rompió cristales en toda la región y hubo unos 1500 heridos.'
     },
     tunguska: {
-        values: { diameter: 0.06, velocity: 15, angle: 35, latitude: 60.9, longitude: 101.9 },
+        values: { diameter: 0.06, velocity: 10, angle: 35, latitude: 60.9, longitude: 101.9 },
         note: 'En realidad (1908): arrasó unos 2000 km² de bosque en Siberia. Tamaño y velocidad son estimaciones.'
     },
     chicxulub: {
-        values: { diameter: 12, velocity: 20, angle: 60, latitude: 21.3, longitude: -89.5 },
+        values: { diameter: 12, velocity: 16.6, angle: 60, latitude: 21.3, longitude: -89.5 },
         note: 'En realidad (hace 66 millones de años): cráter de unos 180 km y extinción de los dinosaurios no avianos.'
     }
 };
@@ -70,7 +71,7 @@ function showDestruction({ airburst_altitude_km, crater_diameter_km, fireball_ra
         ['light', 'Cristales rotos']
     ].filter(([level]) => blast_radii_km[level] > 0)
         .map(([level, label]) => [level, `${label}: ${format(blast_radii_km[level])} km de radio`]);
-    if (!zones.length) zones.push(['', 'Sin daños relevantes en el suelo']);
+    if (!zones.length) zones.push(['', 'El modelo no estima daños en el suelo, aunque podrían romperse cristales']);
 
     destructionList.replaceChildren(...[...rows, ...zones].map(([level, text]) => {
         const row = document.createElement('li');
@@ -81,7 +82,7 @@ function showDestruction({ airburst_altitude_km, crater_diameter_km, fireball_ra
     globeButton.hidden = false;
 }
 
-function showDeflection({ deflected, displacement_km, required_km, flyby_altitude_km, spacecraft_needed }) {
+function showDeflection({ may_fragment, deflected, displacement_km, required_km, flyby_altitude_km, spacecraft_needed }) {
     const row = document.createElement('li');
     if (deflected) {
         row.textContent = `✓ ¡Desviado! Pasa a ${format(flyby_altitude_km)} km de la superficie`;
@@ -89,6 +90,7 @@ function showDeflection({ deflected, displacement_km, required_km, flyby_altitud
         row.textContent = `✗ No basta: se desvía ${format(displacement_km)} km y hacen falta ${format(required_km)} km. `
             + (spacecraft_needed ? `Naves necesarias con ese plazo: ${spacecraft_needed.toLocaleString('es')}` : 'Hace falta actuar con antelación');
     }
+    if (may_fragment) row.textContent += '. Ojo: con un asteroide tan pequeño, el golpe probablemente lo rompería';
     destructionList.prepend(row);
 }
 
@@ -116,10 +118,11 @@ const simulate = latestOnly(result, async (signal) => {
         }
     }, signal);
     updateMeteorSimulation(meteor);
+    showCalculation(meteor.calculation);
     if (!meteor.deflection?.deflected) showDestruction(meteor.destruction);
     if (meteor.deflection) showDeflection(meteor.deflection);
     result.textContent = `Energía: ${format(meteor.estimated_energy_megatons)} Mt · `
-        + `${format(meteor.diameter_m)} m a ${format(meteor.velocity_kms)} km/s, ${format(meteor.impact_angle_deg)}°`;
+        + `${format(meteor.diameter_m)} m, choca a ${format(meteor.impact_velocity_kms)} km/s, ${format(meteor.impact_angle_deg)}°`;
 });
 
 function createItem(meteor) {
@@ -176,6 +179,7 @@ dateInput.addEventListener('change', () => {
     if (dateInput.value) loadAsteroids();
 });
 
-dateInput.value = new Date().toISOString().slice(0, 10);
+dateInput.value = new Date().toLocaleDateString('sv'); // local date as YYYY-MM-DD
 await loadAsteroids();
-list.querySelector('button')?.click();
+// Unless the user already launched a simulation while the list was loading
+if (!result.textContent) list.querySelector('button')?.click();

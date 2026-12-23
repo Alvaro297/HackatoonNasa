@@ -18,6 +18,7 @@
 <body>
 		<header>
 		<h1>CASIOPEA</h1>
+		<button type="button" id="debugButton" aria-expanded="false" aria-controls="debug-panel">Debug</button>
 		<!--<nav>
 			<ul>
 				<li><a href="#home">Home</a></li>
@@ -36,7 +37,7 @@
 				<button type="button" data-preset="chicxulub">Chicxulub</button>
 			</div>
 			<form id="miFormulario" autocomplete="off">
-				<label>Velocidad (km/s)
+				<label title="Lejos de la Tierra: al caer, la gravedad lo acelera">Velocidad (km/s)
 					<input type="number" id="velocityInput" name="velocity" placeholder="20" min="0" max="1000" step="any">
 				</label>
 				<label>Diámetro (km)
@@ -80,6 +81,15 @@
 		<div id="asteroid-list"></div>
 	</div>
 	
+	<aside id="debug-panel" class="info-panel" hidden>
+		<h3>Debug</h3>
+		<h4>Cálculo de la última simulación</h4>
+		<p>L: diámetro (m) · v: velocidad de choque (m/s); en el desvío, la velocidad lejos de la Tierra · θ: ángulo · ρ: densidad · Y: resistencia · F: factor de ruptura · D: cráter transitorio · t: antelación (s)</p>
+		<table><tbody id="debug-calculation"></tbody></table>
+		<h4>Llamadas a la API (últimas 20)</h4>
+		<div id="debug-calls"></div>
+	</aside>
+
 	<canvas id="globe"></canvas>
 	<script type="module" src="./formulario.js"></script>
 </body>

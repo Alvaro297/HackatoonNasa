@@ -267,6 +267,82 @@ header nav a:hover {
     font-style: italic;
 }
 
+#debugButton {
+    position: absolute;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 6px 12px;
+    background: none;
+    border: 1px solid #81c784;
+    border-radius: 5px;
+    color: #fff;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+#debugButton[aria-expanded="true"] {
+    background: #2e7d32;
+}
+
+#debug-panel {
+    left: auto;
+    right: 20px;
+    width: 440px;
+    font-size: 14px;
+}
+
+#debug-panel h4 {
+    margin: 12px 0 6px;
+    font-size: 16px;
+}
+
+#debug-panel table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+#debug-panel td {
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+    vertical-align: top;
+}
+
+#debug-panel td:last-child {
+    padding-left: 10px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+#debug-panel td code {
+    display: block;
+}
+
+#debug-panel code {
+    color: #a5d6a7;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+#debug-panel summary {
+    padding: 4px 0;
+    cursor: pointer;
+}
+
+#debug-panel details details,
+#debug-panel details p {
+    margin-left: 14px;
+}
+
+#debug-panel pre {
+    max-height: 300px;
+    overflow: auto;
+    padding: 8px;
+    background: rgba(255, 255, 255, 0.07);
+    border-radius: 5px;
+    font-size: 13px;
+}
+
 /* Scrollbar personalizado */
 .info-panel::-webkit-scrollbar {
     width: 6px;
@@ -307,5 +383,18 @@ header nav a:hover {
         width: 100%;
         max-height: none;
         border-radius: 10px 10px 0 0;
+    }
+
+    #debug-panel {
+        top: 42px;
+        right: 0;
+        width: 100%;
+        z-index: 1001;
+        border-radius: 0;
+    }
+
+    #debugButton {
+        right: 8px;
+        padding: 3px 8px;
     }
 }

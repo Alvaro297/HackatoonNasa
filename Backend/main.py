@@ -1,15 +1,14 @@
 from datetime import datetime, timedelta
 from functools import lru_cache
 import time
+from urllib.parse import urlencode
 
 from flask import Flask, request, jsonify
-from flask_cors import CORS
 import requests
 from Calcs.calcs import calcsInvented, calcs
 from neo_api import NASA_API_KEY
 
 app = Flask(__name__)
-CORS(app)
 
 NASA_URL = "https://api.nasa.gov/neo/rest/v1"
 
@@ -18,19 +17,31 @@ NASA_URL = "https://api.nasa.gov/neo/rest/v1"
 def fetchNasa(path, params, hour):
 	response = requests.get(f"{NASA_URL}/{path}", params=params, timeout=15)
 	response.raise_for_status()
-	return response.json()
+	return response.json(), response.elapsed.total_seconds() * 1000, time.time()
+
+# NASA puts the API key inside every "links" object
+def withoutLinks(value):
+	if isinstance(value, dict):
+		return {key: withoutLinks(item) for key, item in value.items() if key != "links"}
+	if isinstance(value, list):
+		return [withoutLinks(item) for item in value]
+	return value
 
 def nasaCalcs(data, path, isId=False, **params):
+	# Shown in the debug panel, so it is built before adding the key
+	nasa = {"url": f"{NASA_URL}/{path}?{urlencode(params)}"}
+	started = time.time()
 	params["api_key"] = data.get("api_key") or NASA_API_KEY
 	try:
-		result = fetchNasa(path, tuple(params.items()), int(time.time() // 3600))
+		result, ms, fetched_at = fetchNasa(path, tuple(params.items()), int(time.time() // 3600))
 	except requests.HTTPError as e:
 		# Never return str(e): it contains the URL with the API key
 		status = e.response.status_code
-		return jsonify({"error": f"NASA API error {status}"}), status
+		return jsonify({"error": f"NASA API error {status}", "nasa": nasa}), status
 	except requests.RequestException:
-		return jsonify({"error": "NASA API unreachable"}), 502
-	return calcs(result, isId)
+		return jsonify({"error": "NASA API unreachable", "nasa": nasa}), 502
+	nasa.update(ms=ms, cached=fetched_at < started, raw=withoutLinks(result))
+	return {**calcs(result, isId), "nasa": nasa}
 
 def jsonStartDate(data):
 	# Espera fechas en formato 'YYYY-MM-DD'
@@ -73,4 +84,4 @@ def receive_data():
 	return jsonify({"error": "bad request"}), 400
 
 if __name__ == '__main__':
-	app.run(host='0.0.0.0', port=5001)
+	app.run(host='127.0.0.1', port=5001)

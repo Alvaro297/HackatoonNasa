@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { toLocation, toVector } from './coordinates.js';
 import earthMap from './textures/earthmap.webp';
 import earthBump from './textures/earthbump.webp';
 import earthCloud from './textures/earthCloud.webp';
@@ -17,9 +18,13 @@ let targetRotationY = 0;
 
 const canvas = document.querySelector('#globe');
 const textures = new THREE.TextureLoader();
+// Only draw when something changes, to save battery
+let needsRender = true;
+THREE.DefaultLoadingManager.onProgress = () => { needsRender = true; };
 const scene = new THREE.Scene();
 const renderer = new THREE.WebGLRenderer({ canvas });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+canvas.addEventListener('webglcontextrestored', () => { needsRender = true; });
 const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 1000);
 
 const earthMesh = new THREE.Mesh(
@@ -131,8 +136,7 @@ export function updateMeteorSimulation({ latitude, longitude, impact_angle_deg, 
 	const lon = THREE.MathUtils.degToRad(longitude);
 	const angle = THREE.MathUtils.degToRad(impact_angle_deg);
 
-	// -sin(lon): Three.js maps the texture with east towards -Z
-	const normal = new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon));
+	const normal = new THREE.Vector3().copy(toVector(latitude, longitude));
 	const east = new THREE.Vector3(-Math.sin(lon), 0, -Math.cos(lon));
 	const { total, severe, light } = destruction.blast_radii_km;
 	damage.impact.value.copy(normal);
@@ -173,6 +177,7 @@ function resize() {
 	// Move back on portrait screens so the globe fits, staying inside the star sphere
 	globeAltitude = Math.min(4.5, 2 / Math.min(1, camera.aspect)) - EARTH_RADIUS;
 	camera.updateProjectionMatrix();
+	needsRender = true;
 }
 new ResizeObserver(resize).observe(canvas);
 
@@ -198,11 +203,7 @@ export function onGlobeClick(callback) {
 		), camera);
 		const [hit] = raycaster.intersectObject(earthMesh, false);
 		if (!hit) return;
-		const { x, y, z } = earthMesh.worldToLocal(hit.point).normalize();
-		callback({
-			latitude: THREE.MathUtils.radToDeg(Math.asin(y)),
-			longitude: THREE.MathUtils.radToDeg(Math.atan2(-z, x))
-		});
+		callback(toLocation(earthMesh.worldToLocal(hit.point).normalize()));
 	});
 }
 canvas.addEventListener('lostpointercapture', () => {
@@ -218,6 +219,11 @@ renderer.setAnimationLoop((time) => {
 	lastTime = time;
 
 	const goal = Math.min(globeAltitude, zoomAltitude ?? globeAltitude);
+	const flashing = damageMesh.visible && damage.time.value < 6;
+	const rotating = Math.abs(targetRotationX) + Math.abs(targetRotationY) > 1e-6;
+	if (!needsRender && !flashing && !rotating && progress === 1 && Math.abs(goal - altitude) < 1e-4) return;
+	needsRender = false;
+
 	altitude += (goal - altitude) * (1 - Math.exp(-2 * delta));
 	camera.position.z = EARTH_RADIUS + altitude;
 

@@ -1,3 +1,4 @@
+from datetime import timedelta
 import unittest
 from unittest.mock import patch
 
@@ -27,6 +28,7 @@ class ApiTest(unittest.TestCase):
 		response = requests.Response()
 		response.status_code = status
 		response.json = lambda: nasa
+		response.elapsed = timedelta(milliseconds=5)
 		with patch("main.requests.get", return_value=response) as self.get:
 			return self.client.post("/api/data", json=body)
 
@@ -42,7 +44,36 @@ class ApiTest(unittest.TestCase):
 				self.assertEqual(response.status_code, 200)
 				self.assertEqual(response.json["hazardous_count"], 1)
 				# Uses the approach closest to today, not the first one
-				self.assertEqual(response.json["meteors"][0]["velocity_km_s"], 20)
+				meteor = response.json["meteors"][0]
+				self.assertEqual(meteor["velocity_km_s"], 20)
+				# The list and the simulation must agree
+				simulated = self.post({"invented": True, "diameter_m": 100, "velocity_kms": 20}).json["meteors"][0]
+				self.assertAlmostEqual(meteor["estimated_energy_megatons"], simulated["estimated_energy_megatons"])
+
+	def test_ignores_unused_nasa_fields(self):
+		changed = asteroid(orbital_data={"first_observation_date": "1995"})
+		changed["close_approach_data"][0]["new_field"] = 1
+		self.assertEqual(self.post({"id": 1}, changed).status_code, 200)
+		self.assertEqual(self.post({"id": 1, "api_key": "other"}, asteroid(close_approach_data=[])).status_code, 200)
+
+	def test_debug_data(self):
+		body = {"start_date": "2025-10-05", "api_key": "secret"}
+		link = {"links": {"self": "http://x?api_key=secret"}}
+		feed = {**link, "near_earth_objects": {"2025-10-05": [asteroid(**link)]}}
+		first, second = self.post(body, feed), self.post(body)
+		self.assertNotIn("secret", first.text)
+		self.assertEqual(first.json["nasa"]["raw"]["near_earth_objects"]["2025-10-05"][0]["name"], "A")
+		self.assertEqual([r.json["nasa"]["cached"] for r in (first, second)], [False, True])
+
+		meteor = self.post({"invented": True, "diameter_m": 500, "mitigation": {"strategy": "tractor"}}).json["meteors"][0]
+		steps = {step["label"]: step["value"] for step in meteor["calculation"]}
+		self.assertEqual(steps["Energía en TNT"], meteor["estimated_energy_megatons"])
+		self.assertEqual(steps["Cráter final"], meteor["destruction"]["crater_diameter_km"])
+		self.assertEqual(steps["Desvío total"], meteor["deflection"]["displacement_km"])
+
+	def test_gravity_adds_impact_speed(self):
+		meteor = self.post({"invented": True, "velocity_kms": 6.25}).json["meteors"][0]
+		self.assertAlmostEqual(meteor["impact_velocity_kms"], 12.8, places=1)
 
 	def test_cache_and_errors(self):
 		body = {"start_date": "2025-10-05", "api_key": "secret"}
@@ -58,10 +89,10 @@ class ApiTest(unittest.TestCase):
 			return self.post({"invented": True, **params}).json["meteors"][0]["destruction"]
 
 		# Chelyabinsk-like: explodes high up. Chicxulub-like: crater of 100-200 km
-		small = destruction(diameter_m=19, velocity_kms=19, impact_angle_deg=18)
+		small = destruction(diameter_m=19, velocity_kms=15.4, impact_angle_deg=18)
 		self.assertTrue(20 < small["airburst_altitude_km"] < 50)
 		self.assertEqual(small["crater_diameter_km"], 0)
-		big = destruction(diameter_m=12000, velocity_kms=20, impact_angle_deg=60)
+		big = destruction(diameter_m=12000, velocity_kms=16.6, impact_angle_deg=60)
 		self.assertIsNone(big["airburst_altitude_km"])
 		self.assertTrue(100 < big["crater_diameter_km"] < 200)
 		radii = big["blast_radii_km"]
@@ -78,6 +109,8 @@ class ApiTest(unittest.TestCase):
 			return self.post(body).json["meteors"][0]["deflection"]
 
 		self.assertIsNone(deflection(100, strategy="none"))
+		self.assertTrue(deflection(15, strategy="kinetic")["may_fragment"])
+		self.assertFalse(deflection(100, strategy="kinetic")["may_fragment"])
 		for strategy in ("kinetic", "tractor"):
 			with self.subTest(strategy):
 				self.assertTrue(deflection(100, strategy=strategy, years=20)["deflected"])
@@ -93,6 +126,7 @@ class ApiTest(unittest.TestCase):
 		for body in ({"start_date": "nope"}, {"id": "../x"}, {}, [],
 					 {"invented": True, "mitigation": {"strategy": "magic"}}, {"invented": True, "mitigation": "none"},
 					 {"invented": True, "mitigation": {"strategy": "kinetic", "years": -1}},
+					 {"invented": True, "mitigation": {"strategy": "kinetic", "spacecraft": 1.9}},
 					 {"invented": True, "diameter_m": -1}, {"invented": True, "latitude": float("nan")}):
 			with self.subTest(body):
 				self.assertEqual(self.post(body).status_code, 400)
