@@ -123,9 +123,10 @@ const start = new THREE.Vector3();
 const target = new THREE.Vector3();
 let progress = 1;
 let progressPerSecond = 0;
+let deflected = false;
 
 // Recibe un meteoro tal y como lo devuelve la API
-export function updateMeteorSimulation({ latitude, longitude, impact_angle_deg, diameter_m, velocity_kms, destruction }) {
+export function updateMeteorSimulation({ latitude, longitude, impact_angle_deg, diameter_m, velocity_kms, destruction, deflection }) {
 	const lat = THREE.MathUtils.degToRad(latitude);
 	const lon = THREE.MathUtils.degToRad(longitude);
 	const angle = THREE.MathUtils.degToRad(impact_angle_deg);
@@ -146,10 +147,18 @@ export function updateMeteorSimulation({ latitude, longitude, impact_angle_deg, 
 
 	// Real scale would be invisible: compressed so 100 m and 10 km are both recognisable
 	meteorite.scale.setScalar(Math.min(0.15, 0.02 * Math.cbrt(diameter_m / 100)));
+	deflected = deflection?.deflected ?? false;
+	if (deflected) {
+		// Fly past the northern edge of the globe, from one side of the screen to the other
+		const north = new THREE.Vector3().crossVectors(normal, east);
+		const flyby = north.multiplyScalar(0.55 + meteorite.scale.x);
+		start.copy(flyby).addScaledVector(east, 1.5);
+		target.copy(flyby).addScaledVector(east, -1.5);
+	}
 	meteorite.position.copy(start);
 	meteorite.visible = true;
 	progress = 0;
-	progressPerSecond = velocity_kms * 0.03;
+	progressPerSecond = velocity_kms * 0.03 / start.distanceTo(target);
 
 	// Turn the impact point towards the camera
 	earthMesh.rotation.set(lat, -lon - Math.PI / 2, 0);
@@ -177,6 +186,25 @@ canvas.addEventListener('pointermove', (event) => {
 	targetRotationX = (event.clientX - dragStart.x) * dragFactor;
 	targetRotationY = (event.clientY - dragStart.y) * dragFactor;
 });
+// Calls back with the coordinates of a click on the globe; drags do not count
+export function onGlobeClick(callback) {
+	canvas.addEventListener('pointerup', (event) => {
+		if (!dragStart || Math.hypot(event.clientX - dragStart.x, event.clientY - dragStart.y) > 5) return;
+		const { left, top, width, height } = canvas.getBoundingClientRect();
+		const raycaster = new THREE.Raycaster();
+		raycaster.setFromCamera(new THREE.Vector2(
+			(event.clientX - left) / width * 2 - 1,
+			1 - (event.clientY - top) / height * 2
+		), camera);
+		const [hit] = raycaster.intersectObject(earthMesh, false);
+		if (!hit) return;
+		const { x, y, z } = earthMesh.worldToLocal(hit.point).normalize();
+		callback({
+			latitude: THREE.MathUtils.radToDeg(Math.asin(y)),
+			longitude: THREE.MathUtils.radToDeg(Math.atan2(-z, x))
+		});
+	});
+}
 canvas.addEventListener('lostpointercapture', () => {
 	dragStart = null;
 	targetRotationX = 0.002; // Volver a rotación automática
@@ -205,7 +233,10 @@ renderer.setAnimationLoop((time) => {
 		meteorite.position.lerpVectors(start, target, progress);
 		meteorite.rotation.x += 0.05;
 		meteorite.rotation.y += 0.03;
-		if (progress === 1) explode();
+		if (progress === 1) {
+			if (deflected) meteorite.visible = false;
+			else explode();
+		}
 	}
 	damage.time.value += delta;
 	renderer.render(scene, camera);

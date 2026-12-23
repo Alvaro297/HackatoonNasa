@@ -30,6 +30,11 @@
 		<div id="asteroid-info" class="info-panel">
 		<h3>CASIOPEA - Data monitor</h3>
 		<div id="asteroid-stats">
+			<div id="presets" role="group" aria-label="Impactos históricos">
+				<button type="button" data-preset="chelyabinsk">Cheliábinsk</button>
+				<button type="button" data-preset="tunguska">Tunguska</button>
+				<button type="button" data-preset="chicxulub">Chicxulub</button>
+			</div>
 			<form id="miFormulario" autocomplete="off">
 				<label>Velocidad (km/s)
 					<input type="number" id="velocityInput" name="velocity" placeholder="20" min="0" max="1000" step="any">
@@ -46,10 +51,27 @@
 				<label>Longitud
 					<input type="number" id="longitudeInput" name="longitude" placeholder="0" step="any" min="-180" max="180">
 				</label>
+				<p class="hint">O pulsa en el globo para elegir dónde cae</p>
+				<label class="wide">Desviar el asteroide
+					<select id="strategySelect">
+						<option value="none">No desviar</option>
+						<option value="kinetic">Impactador cinético (como DART)</option>
+						<option value="tractor">Tractor gravitatorio (20 t)</option>
+					</select>
+				</label>
+				<fieldset id="mitigation-options" hidden disabled>
+					<label>Años de antelación
+						<input type="number" id="yearsInput" placeholder="10" min="0" max="100" step="any">
+					</label>
+					<label>Número de naves
+						<input type="number" id="spacecraftInput" placeholder="1" min="1" max="1000">
+					</label>
+				</fieldset>
 				<button type="submit">Simular impacto</button>
 			</form>
 			<p id="simulation-result" role="status"></p>
 			<ul id="destruction-list"></ul>
+			<p id="preset-note" class="hint"></p>
 			<button type="button" id="globeButton" hidden>Ver globo completo</button>
 		</div>
 		<label for="dateInput">Asteroides cercanos (NASA)</label>

@@ -72,8 +72,27 @@ class ApiTest(unittest.TestCase):
 				for angle in (0, 90):
 					destruction(diameter_m=diameter, velocity_kms=velocity, impact_angle_deg=angle)
 
+	def test_deflection(self):
+		def deflection(diameter, **mitigation):
+			body = {"invented": True, "diameter_m": diameter, "mitigation": mitigation}
+			return self.post(body).json["meteors"][0]["deflection"]
+
+		self.assertIsNone(deflection(100, strategy="none"))
+		for strategy in ("kinetic", "tractor"):
+			with self.subTest(strategy):
+				self.assertTrue(deflection(100, strategy=strategy, years=20)["deflected"])
+				failed = deflection(500, strategy=strategy, years=10)
+				self.assertFalse(failed["deflected"])
+				# The suggested fleet is the smallest one that works
+				needed = failed["spacecraft_needed"]
+				self.assertTrue(deflection(500, strategy=strategy, years=10, spacecraft=needed)["deflected"])
+				self.assertFalse(deflection(500, strategy=strategy, years=10, spacecraft=needed - 1)["deflected"])
+				self.assertIsNone(deflection(100, strategy=strategy, years=0)["spacecraft_needed"])
+
 	def test_rejects_bad_input(self):
 		for body in ({"start_date": "nope"}, {"id": "../x"}, {}, [],
+					 {"invented": True, "mitigation": {"strategy": "magic"}}, {"invented": True, "mitigation": "none"},
+					 {"invented": True, "mitigation": {"strategy": "kinetic", "years": -1}},
 					 {"invented": True, "diameter_m": -1}, {"invented": True, "latitude": float("nan")}):
 			with self.subTest(body):
 				self.assertEqual(self.post(body).status_code, 400)

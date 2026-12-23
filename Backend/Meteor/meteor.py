@@ -111,6 +111,9 @@ BLAST_SCALED_M = {
 	"severe": 436,  # 5 psi: most buildings collapse
 	"light": 1173,   # 1 psi: broken windows
 }
+EARTH_RADIUS_M = 6.371e6
+EARTH_GM = 3.986e14
+SECONDS_PER_YEAR = 3.156e7
 MAX_RADIUS_KM = 20015  # half the Earth's circumference
 
 class MeteorInvented:
@@ -131,6 +134,13 @@ class MeteorInvented:
 				and 0 <= self.impact_angle_deg <= 90
 				and -90 <= self.latitude <= 90 and -180 <= self.longitude <= 180):
 			raise ValueError("algún valor está fuera de rango")
+		if not isinstance(self.mitigation, dict) or self.mitigation.get("strategy") not in ("none", "kinetic", "tractor"):
+			raise ValueError("método de desvío desconocido")
+		years, spacecraft = self.mitigation.get("years"), self.mitigation.get("spacecraft")
+		self.years = float(years) if years is not None else 10.0
+		self.spacecraft = int(spacecraft) if spacecraft is not None else 1
+		if not (0 <= self.years <= 100 and 1 <= self.spacecraft <= 1000):
+			raise ValueError("años o naves fuera de rango")
 
 	def calcular_energia(self, densidad=3000):
 		"""
@@ -190,6 +200,37 @@ class MeteorInvented:
 			"blast_radii_km": ondas,
 		}
 
+	def calcular_desvio(self, densidad=3000):
+		"""
+		Resultado de intentar desviar el asteroide, o None si no se intenta.
+		"""
+		# shortcut: ideal along-track push on a circular orbit, never shatters the asteroid; upgrade with real orbits
+		strategy = self.mitigation["strategy"]
+		if strategy == "none":
+			return None
+		radio = self.diameter_m / 2
+		tiempo = self.years * SECONDS_PER_YEAR
+		if strategy == "kinetic":
+			# DART: 580 kg at 6.1 km/s, momentum multiplied 3.6 times by the ejecta
+			masa = densidad * (4/3) * math.pi * radio ** 3
+			por_nave = 3 * (3.6 * 580 * 6100 / masa) * tiempo
+		else:
+			# 20 t spacecraft hovering at 1.5 radii, towing during the whole period
+			por_nave = 1.5 * (6.674e-11 * 20000 / (1.5 * radio) ** 2) * tiempo ** 2
+		desplazamiento = por_nave * self.spacecraft
+
+		# Gravity bends the path, so it has to miss by more than the Earth's radius
+		v2 = (self.velocity_kms * 1000) ** 2
+		necesario = EARTH_RADIUS_M * math.sqrt(1 + 2 * EARTH_GM / (EARTH_RADIUS_M * v2))
+		perigeo = math.hypot(EARTH_GM / v2, desplazamiento) - EARTH_GM / v2
+		return {
+			"deflected": desplazamiento > necesario,
+			"displacement_km": desplazamiento / 1000,
+			"required_km": necesario / 1000,
+			"flyby_altitude_km": max(0, perigeo - EARTH_RADIUS_M) / 1000,
+			"spacecraft_needed": math.floor(necesario / por_nave) + 1 if por_nave else None,
+		}
+
 	def to_dict(self):
 		"""
 		Devuelve los cálculos para mostrar en frontend.
@@ -207,7 +248,8 @@ class MeteorInvented:
 					"longitude": self.longitude,
 					"mitigation": self.mitigation,
 					"estimated_energy_megatons": self.calcular_energia(),
-					"destruction": self.calcular_destruccion()
+					"destruction": self.calcular_destruccion(),
+					"deflection": self.calcular_desvio()
 				}
 			]
 		}

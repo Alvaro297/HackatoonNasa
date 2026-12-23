@@ -1,16 +1,45 @@
 // formulario.js - Une el panel, la API y el globo
 import { callApi } from './api.js';
-import { showGlobe, updateMeteorSimulation } from './main.js';
+import { onGlobeClick, showGlobe, updateMeteorSimulation } from './main.js';
 
 const form = document.getElementById('miFormulario');
 const result = document.getElementById('simulation-result');
 const destructionList = document.getElementById('destruction-list');
 const globeButton = document.getElementById('globeButton');
+const strategySelect = document.getElementById('strategySelect');
+const mitigationOptions = document.getElementById('mitigation-options');
+const presetNote = document.getElementById('preset-note');
 const dateInput = document.getElementById('dateInput');
 const status = document.getElementById('asteroid-status');
 const list = document.getElementById('asteroid-list');
 
 const format = (value) => value.toLocaleString('es', { maximumSignificantDigits: 3 });
+
+const PRESETS = {
+    chelyabinsk: {
+        values: { diameter: 0.019, velocity: 19, angle: 18, latitude: 55.15, longitude: 61.41 },
+        note: 'En realidad (2013): la explosión rompió cristales en toda la región y hubo unos 1500 heridos.'
+    },
+    tunguska: {
+        values: { diameter: 0.06, velocity: 15, angle: 35, latitude: 60.9, longitude: 101.9 },
+        note: 'En realidad (1908): arrasó unos 2000 km² de bosque en Siberia. Tamaño y velocidad son estimaciones.'
+    },
+    chicxulub: {
+        values: { diameter: 12, velocity: 20, angle: 60, latitude: 21.3, longitude: -89.5 },
+        note: 'En realidad (hace 66 millones de años): cráter de unos 180 km y extinción de los dinosaurios no avianos.'
+    }
+};
+
+function fillForm(values) {
+    for (const [name, value] of Object.entries(values)) {
+        document.getElementById(`${name}Input`).value = Number(value.toPrecision(4));
+    }
+}
+
+function updateStrategy() {
+    // Disabled too, so a hidden invalid value cannot block the form
+    mitigationOptions.hidden = mitigationOptions.disabled = strategySelect.value === 'none';
+}
 
 // Runs a request, aborting the previous one so a slow old answer never overwrites a new one
 function latestOnly(output, task) {
@@ -52,8 +81,20 @@ function showDestruction({ airburst_altitude_km, crater_diameter_km, fireball_ra
     globeButton.hidden = false;
 }
 
+function showDeflection({ deflected, displacement_km, required_km, flyby_altitude_km, spacecraft_needed }) {
+    const row = document.createElement('li');
+    if (deflected) {
+        row.textContent = `✓ ¡Desviado! Pasa a ${format(flyby_altitude_km)} km de la superficie`;
+    } else {
+        row.textContent = `✗ No basta: se desvía ${format(displacement_km)} km y hacen falta ${format(required_km)} km. `
+            + (spacecraft_needed ? `Naves necesarias con ese plazo: ${spacecraft_needed.toLocaleString('es')}` : 'Hace falta actuar con antelación');
+    }
+    destructionList.prepend(row);
+}
+
 const simulate = latestOnly(result, async (signal) => {
     destructionList.replaceChildren();
+    presetNote.textContent = '';
     globeButton.hidden = true;
     // Empty inputs go as null and the backend applies its defaults
     const read = (id) => {
@@ -67,10 +108,16 @@ const simulate = latestOnly(result, async (signal) => {
         velocity_kms: read('velocityInput'),
         impact_angle_deg: read('angleInput'),
         latitude: read('latitudeInput'),
-        longitude: read('longitudeInput')
+        longitude: read('longitudeInput'),
+        mitigation: strategySelect.value === 'none' ? null : {
+            strategy: strategySelect.value,
+            years: read('yearsInput'),
+            spacecraft: read('spacecraftInput')
+        }
     }, signal);
     updateMeteorSimulation(meteor);
-    showDestruction(meteor.destruction);
+    if (!meteor.deflection?.deflected) showDestruction(meteor.destruction);
+    if (meteor.deflection) showDeflection(meteor.deflection);
     result.textContent = `Energía: ${format(meteor.estimated_energy_megatons)} Mt · `
         + `${format(meteor.diameter_m)} m a ${format(meteor.velocity_kms)} km/s, ${format(meteor.impact_angle_deg)}°`;
 });
@@ -91,8 +138,7 @@ function createItem(meteor) {
     item.append(title, details, distance);
 
     item.addEventListener('click', () => {
-        document.getElementById('diameterInput').value = Number((diameterM / 1000).toPrecision(4));
-        document.getElementById('velocityInput').value = Number(meteor.velocity_km_s.toPrecision(4));
+        fillForm({ diameter: diameterM / 1000, velocity: meteor.velocity_km_s });
         form.requestSubmit();
     });
     return item;
@@ -107,6 +153,21 @@ const loadAsteroids = latestOnly(status, async (signal) => {
 });
 
 globeButton.addEventListener('click', showGlobe);
+strategySelect.addEventListener('change', updateStrategy);
+onGlobeClick((location) => {
+    fillForm(location);
+    form.requestSubmit();
+});
+for (const button of document.querySelectorAll('[data-preset]')) {
+    button.addEventListener('click', () => {
+        const { values, note } = PRESETS[button.dataset.preset];
+        fillForm(values);
+        strategySelect.value = 'none';
+        updateStrategy();
+        form.requestSubmit();
+        presetNote.textContent = note;
+    });
+}
 form.addEventListener('submit', (event) => {
     event.preventDefault();
     simulate();

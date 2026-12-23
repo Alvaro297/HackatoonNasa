@@ -149,6 +149,7 @@ header nav a:hover {
 
 #miFormulario input[type="text"],
 #miFormulario input[type="number"],
+#miFormulario select,
 #dateInput {
     width: 100%;
     padding: 8px 12px;
@@ -223,9 +224,30 @@ header nav a:hover {
 #destruction-list .severe { --zone: #ff8000; }
 #destruction-list .light { --zone: #ffe633; }
 
+#miFormulario .wide {
+    grid-column: 1 / -1;
+}
+
+#mitigation-options:not([hidden]) {
+    display: contents;
+}
+
+#asteroid-stats .hint {
+    align-self: end;
+    color: #ddd;
+    font-size: 14px;
+}
+
+#presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+#presets button,
 #globeButton {
-    margin-top: 8px;
-    padding: 6px 12px;
+    padding: 6px 10px;
     background: none;
     border: 1px solid #81c784;
     border-radius: 5px;
